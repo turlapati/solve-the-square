@@ -47,6 +47,25 @@ describe('Solve The Square puzzle generator & validator', () => {
     }
   });
 
+  it('ramps Campaign Levels 1-5 in size, obstacles, and puzzle twists with genuine variety', () => {
+    const levels = [1, 2, 3, 4, 5].map((lv) => generateCampaignPuzzle(lv));
+    expect(levels.map((p) => p.size)).toEqual([4, 5, 5, 6, 6]);
+    expect(levels[0].obstacles.length).toBe(0);
+    expect(levels[2].obstacles.length).toBe(1);
+    expect(levels[3].obstacles.length).toBe(2);
+    expect(levels[3].clues.some((c) => c.kind === 'wild')).toBe(true);
+    expect(levels[4].clues.filter((c) => c.kind === 'multiplier').length).toBeGreaterThanOrEqual(2);
+
+    // Ensure every single one of Levels 1-5 is 100% solvable and distinct
+    const clueSignatures = new Set(
+      levels.map((p) => p.clues.map((c) => `${c.row},${c.col}:${c.area}:${c.kind}`).join('|'))
+    );
+    expect(clueSignatures.size).toBe(5);
+    for (const p of levels) {
+      expect(isPuzzleSolved(p, toPlacedFromSolution(p))).toBe(true);
+    }
+  });
+
   it('generates deterministic global Daily, Endless, and Blitz puzzles', () => {
     const dailyA = generateDailyPuzzle('2026-12-30');
     const dailyB = generateDailyPuzzle('2026-12-30');

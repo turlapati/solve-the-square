@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../game/audio';
 import type { CellCoord, PlacedRect, Puzzle, Rect } from '../game/types';
 import { normalizeRect, rectDimensions, validateCandidateRect } from '../game/validator';
@@ -12,20 +12,24 @@ interface GameBoardProps {
   onRemoveRect: (rectId: string) => void;
 }
 
-const GAP_PX = 5;
+function getBoardGapPx(size: number): number {
+  if (size >= 9) return 3;
+  if (size >= 7) return 4;
+  return 5;
+}
 
-function rectStyle(rect: Rect, size: number): React.CSSProperties {
-  const gapTotal = (size - 1) * GAP_PX;
+function rectStyle(rect: Rect, size: number, gapPx: number): React.CSSProperties {
+  const gapTotal = (size - 1) * gapPx;
   const colSpan = rect.c2 - rect.c1 + 1;
   const rowSpan = rect.r2 - rect.r1 + 1;
 
   // Exact CSS calc aligning overlays pixel-for-pixel with the CSS grid tracks
   const cellExpr = `(100% - ${gapTotal}px) / ${size}`;
   return {
-    left: `calc(${rect.c1} * (${cellExpr} + ${GAP_PX}px))`,
-    top: `calc(${rect.r1} * (${cellExpr} + ${GAP_PX}px))`,
-    width: `calc(${colSpan} * (${cellExpr}) + ${(colSpan - 1) * GAP_PX}px)`,
-    height: `calc(${rowSpan} * (${cellExpr}) + ${(rowSpan - 1) * GAP_PX}px)`,
+    left: `calc(${rect.c1} * (${cellExpr} + ${gapPx}px))`,
+    top: `calc(${rect.r1} * (${cellExpr} + ${gapPx}px))`,
+    width: `calc(${colSpan} * (${cellExpr}) + ${(colSpan - 1) * gapPx}px)`,
+    height: `calc(${rowSpan} * (${cellExpr}) + ${(rowSpan - 1) * gapPx}px)`,
   };
 }
 
@@ -37,11 +41,27 @@ export function GameBoard({
   onAttemptPlace,
   onRemoveRect,
 }: GameBoardProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const lastAreaRef = useRef<number>(0);
 
   const [dragStart, setDragStart] = useState<CellCoord | null>(null);
   const [dragEnd, setDragEnd] = useState<CellCoord | null>(null);
+
+  const gapPx = getBoardGapPx(puzzle.size);
+
+  // Prevent mobile Safari / Chrome from scrolling or swiping while dragging on the board
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const preventTouchScroll = (ev: TouchEvent) => {
+      ev.preventDefault();
+    };
+    el.addEventListener('touchmove', preventTouchScroll, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', preventTouchScroll);
+    };
+  }, []);
 
   const obstacleSet = useMemo(
     () => new Set(puzzle.obstacles.map((o) => `${o.row},${o.col}`)),
@@ -97,12 +117,16 @@ export function GameBoard({
       }
       return;
     }
-    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     const cell = pointToCell(e.clientX, e.clientY);
     if (!cell || obstacleSet.has(`${cell.row},${cell.col}`)) return;
 
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture isn't supported
+    }
     setDragStart(cell);
     setDragEnd(cell);
     lastAreaRef.current = 1;
@@ -168,12 +192,20 @@ export function GameBoard({
   const gridTemplate: React.CSSProperties = {
     gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))`,
     gridTemplateRows: `repeat(${puzzle.size}, minmax(0, 1fr))`,
+    gap: `${gapPx}px`,
   };
+
+  const stageStyle = {
+    '--board-gap': `${gapPx}px`,
+    '--grid-size': String(puzzle.size),
+  } as React.CSSProperties;
 
   return (
     <div
+      ref={stageRef}
       id="puzzle-board-stage"
       className={`board-stage ${shaking ? 'shake' : ''}`}
+      style={stageStyle}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
@@ -208,10 +240,10 @@ export function GameBoard({
             key={rect.id}
             className={`placed-rect tile-color-${rect.colorIndex % 6} ${solved ? 'is-victory' : ''}`}
             style={{
-              ...rectStyle(rect, puzzle.size),
+              ...rectStyle(rect, puzzle.size, gapPx),
               animationDelay: solved ? `${idx * 45}ms` : undefined,
             }}
-            title="Click or right-click to remove rectangle"
+            title="Tap or right-click to remove rectangle"
           />
         ))}
 
@@ -219,7 +251,7 @@ export function GameBoard({
         {previewRect && previewValidation && (
           <div
             className={`drag-preview ${previewStateClass}`}
-            style={rectStyle(previewRect, puzzle.size)}
+            style={rectStyle(previewRect, puzzle.size, gapPx)}
           >
             <span className="drag-readout">
               {previewValidation.width}×{previewValidation.height} = {previewValidation.area}

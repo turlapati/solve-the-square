@@ -8,6 +8,7 @@ interface AuthGateProps {
   theme: ThemeId;
   onThemeChange: (theme: ThemeId) => void;
   onAuthenticated: (user: AuthUser) => void;
+  onContinueAsGuest: () => void;
   onOpenLegal: (tab: 'terms' | 'privacy') => void;
   initialError?: string | null;
 }
@@ -33,6 +34,7 @@ export function AuthGate({
   theme,
   onThemeChange,
   onAuthenticated,
+  onContinueAsGuest,
   onOpenLegal,
   initialError,
 }: AuthGateProps) {
@@ -160,7 +162,7 @@ export function AuthGate({
             </h2>
             <p className="auth-card-sub">
               <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-              Members-only arena — sign in required before playing.
+              Sign in to save progress &amp; leaderboards, or try as Guest.
             </p>
           </div>
           <div className="theme-dots" role="group" aria-label="Choose color theme">
@@ -216,7 +218,7 @@ export function AuthGate({
             title={
               googleEnabled
                 ? 'Continue with Google'
-                : 'Configure GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Cloudflare Pages'
+                : 'Configure GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Cloudflare Workers'
             }
             onClick={() => handleOAuth('google')}
           >
@@ -236,7 +238,7 @@ export function AuthGate({
             title={
               githubEnabled
                 ? 'Continue with GitHub'
-                : 'Configure GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in Cloudflare Pages'
+                : 'Configure GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in Cloudflare Workers'
             }
             onClick={() => handleOAuth('github')}
           >
@@ -249,7 +251,7 @@ export function AuthGate({
 
         {!googleEnabled && !githubEnabled && (
           <p className="oauth-hint">
-            OAuth activates automatically once Google/GitHub secrets are set in Cloudflare Pages.
+            OAuth activates automatically once Google/GitHub secrets are set in Cloudflare Workers.
           </p>
         )}
 
@@ -375,6 +377,25 @@ export function AuthGate({
               : mode === 'login'
                 ? 'Sign In & Enter Arena'
                 : 'Create Account & Play'}
+          </button>
+
+          <button
+            type="button"
+            id="auth-guest-btn"
+            className="btn btn-secondary"
+            style={{ width: '100%', padding: '0.74rem 1.1rem' }}
+            onClick={() => {
+              if (!acceptedLegal) {
+                setError(
+                  'Please accept the Terms & Conditions and Privacy Policy before trying as a guest.'
+                );
+                return;
+              }
+              setError(null);
+              onContinueAsGuest();
+            }}
+          >
+            Try as Guest (Progress Won&apos;t Be Saved)
           </button>
         </form>
       </section>

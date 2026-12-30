@@ -11,6 +11,8 @@ interface VictoryModalProps {
   hintsUsed: number;
   peakCombo: number;
   score: ScoreBreakdown;
+  isGuest?: boolean;
+  onRequestSignIn?: () => void;
   onNext: () => void;
   onReplay: () => void;
   onClose: () => void;
@@ -23,6 +25,8 @@ export function VictoryModal({
   hintsUsed,
   peakCombo,
   score,
+  isGuest,
+  onRequestSignIn,
   onNext,
   onReplay,
   onClose,
@@ -137,6 +141,15 @@ export function VictoryModal({
           </div>
           <pre className="share-preview">{shareText}</pre>
         </div>
+
+        {isGuest && onRequestSignIn && (
+          <div className="alert-banner info" style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <span>Playing as Guest — sign in to save your stars and join global leaderboards.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onRequestSignIn}>
+              Sign In
+            </button>
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary" onClick={onReplay}>

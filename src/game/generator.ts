@@ -3,6 +3,8 @@ import type { CellCoord, Clue, ClueKind, GameMode, Puzzle, Rect, SolutionPiece }
 
 export const CAMPAIGN_TOTAL_LEVELS = 1200;
 
+type ObstacleStyle = 'none' | 'center' | 'diagonal' | 'asymmetric' | 'corners_in';
+
 interface GenerationConfig {
   id: string;
   seed: string;
@@ -10,9 +12,11 @@ interface GenerationConfig {
   size: number;
   tierName: string;
   obstacleCount: number;
+  obstacleStyle?: ObstacleStyle;
   wildCount: number;
   multiplierCount: number;
   maxArea: number;
+  minRectCount?: number;
   levelNumber?: number;
   dateKey?: string;
   roundNumber?: number;
@@ -46,18 +50,57 @@ function hasIsolatedEmptyCell(size: number, blocked: Set<string>): boolean {
   return false;
 }
 
-function pickObstacles(size: number, count: number, rng: () => number): CellCoord[] {
-  if (count <= 0 || size < 5) return [];
+function pickObstacles(
+  size: number,
+  count: number,
+  style: ObstacleStyle,
+  rng: () => number
+): CellCoord[] {
+  if (count <= 0 || size < 5 || style === 'none') return [];
+
+  // Curated architectural obstacle layouts so consecutive boards feel distinct
+  if (style === 'center' && count === 1) {
+    const mid = Math.floor(size / 2);
+    return [{ row: mid, col: mid }];
+  }
+
+  if (style === 'diagonal' && count === 2 && size >= 5) {
+    const offset = size >= 7 ? 2 : 1;
+    const pts: CellCoord[] =
+      rng() < 0.5
+        ? [
+            { row: offset, col: offset },
+            { row: size - 1 - offset, col: size - 1 - offset },
+          ]
+        : [
+            { row: offset, col: size - 1 - offset },
+            { row: size - 1 - offset, col: offset },
+          ];
+    const blocked = new Set(pts.map((p) => cellKey(p.row, p.col)));
+    if (!hasIsolatedEmptyCell(size, blocked)) return pts;
+  }
+
+  if (style === 'corners_in' && count >= 2 && size >= 6) {
+    const pts: CellCoord[] = [
+      { row: 1, col: 1 },
+      { row: size - 2, col: size - 2 },
+      { row: 1, col: size - 2 },
+      { row: size - 2, col: 1 },
+    ];
+    shuffleInPlace(pts, rng);
+    const chosen = pts.slice(0, count);
+    const blocked = new Set(chosen.map((p) => cellKey(p.row, p.col)));
+    if (!hasIsolatedEmptyCell(size, blocked)) return chosen;
+  }
 
   for (let attempt = 0; attempt < 24; attempt++) {
     const blocked = new Set<string>();
     const chosen: CellCoord[] = [];
-    const symmetric = rng() < 0.55 && count % 2 === 0;
+    const symmetric = style !== 'asymmetric' && rng() < 0.45 && count % 2 === 0;
 
     const candidates: CellCoord[] = [];
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        // Prefer non-corner positions so outer geometry stays inviting
         const isCorner = (r === 0 || r === size - 1) && (c === 0 || c === size - 1);
         if (!isCorner) candidates.push({ row: r, col: c });
       }
@@ -110,10 +153,10 @@ function tileGrid(
     occupied[obs.row][obs.col] = true;
   }
 
-  const maxSide = Math.min(size, size >= 8 ? 5 : 4);
+  const maxSide = Math.min(size, size >= 8 ? 5 : size >= 6 ? 5 : 4);
   const result: Rect[] = [];
   let steps = 0;
-  const maxSteps = 2200;
+  const maxSteps = 2400;
 
   function findFirstFree(): CellCoord | null {
     for (let r = 0; r < size; r++) {
@@ -180,13 +223,13 @@ function tileGrid(
         const c2 = start.col + w - 1;
         if (!canFill(start.row, start.col, r2, c2)) continue;
 
-        // Favor expressive medium/large rectangles and squares over tiny 1x2 dominoes
-        let weight = area === 2 ? 0.35 : area <= 4 ? 1.15 : area <= 6 ? 1.55 : 1.3;
-        if (w >= 2 && h >= 2) weight *= 1.35;
-        if (w === h && w >= 2) weight *= 1.2;
+        // Reward diverse non-trivial shapes (bars, 2x3, 3x2, 1x3, 1x4) while avoiding repetitive all-2x2 grids
+        let weight = area === 2 ? 0.55 : area === 3 ? 1.45 : area <= 6 ? 1.6 : 1.25;
+        if (w !== h) weight *= 1.3;
+        if (w >= 2 && h >= 2 && w !== h) weight *= 1.2;
         candidates.push({
           rect: { r1: start.row, c1: start.col, r2, c2 },
-          weight: weight * (0.55 + rng() * 0.9),
+          weight: weight * (0.45 + rng() * 1.1),
         });
       }
     }
@@ -208,6 +251,44 @@ function tileGrid(
   }
 
   return solve() ? result : null;
+}
+
+/**
+ * Scores a candidate tiling for puzzle interest: rewards diverse rectangle shapes/orientations,
+ * penalizes trivial straight-through guillotine splits and monotonous all-square boards.
+ */
+function scoreTilingVariety(rects: Rect[], size: number, minRectCount = 0): number {
+  const distinctShapes = new Set<string>();
+  let horizBars = 0;
+  let vertBars = 0;
+  let squares = 0;
+  let nonSquareBlocks = 0;
+
+  for (const r of rects) {
+    const w = r.c2 - r.c1 + 1;
+    const h = r.r2 - r.r1 + 1;
+    distinctShapes.add(`${w}x${h}`);
+    if (h === 1 && w >= 2) horizBars++;
+    else if (w === 1 && h >= 2) vertBars++;
+    else if (w === h) squares++;
+    else nonSquareBlocks++;
+  }
+
+  // Count full-span guillotine cuts (fewer full-span cuts = more interlocking deduction!)
+  let fullCuts = 0;
+  for (let cutR = 0; cutR < size - 1; cutR++) {
+    const crosses = rects.some((r) => r.r1 <= cutR && r.r2 > cutR);
+    if (!crosses) fullCuts++;
+  }
+  for (let cutC = 0; cutC < size - 1; cutC++) {
+    const crosses = rects.some((r) => r.c1 <= cutC && r.c2 > cutC);
+    if (!crosses) fullCuts++;
+  }
+
+  let score = distinctShapes.size * 16 + nonSquareBlocks * 9 - fullCuts * 14 - squares * 4;
+  if (horizBars > 0 && vertBars > 0) score += 14;
+  if (rects.length < minRectCount) score -= (minRectCount - rects.length) * 18;
+  return score;
 }
 
 function rectsTouchOrthogonally(a: Rect, b: Rect): boolean {
@@ -232,7 +313,6 @@ function graphColorRects(rects: Rect[], rng: () => number): number[] {
     }
   }
 
-  // Order by degree descending for clean conflict-free coloring
   const order = rects.map((_, idx) => idx).sort((a, b) => adj[b].length - adj[a].length);
 
   for (const idx of order) {
@@ -256,20 +336,41 @@ function graphColorRects(rects: Rect[], rng: () => number): number[] {
 
 function buildPuzzle(config: GenerationConfig): Puzzle {
   const rng = createRng(config.seed);
+  const obstacleStyle: ObstacleStyle = config.obstacleStyle ?? 'asymmetric';
 
-  let obstacles = pickObstacles(config.size, config.obstacleCount, rng);
-  let rects = tileGrid(config.size, obstacles, config.maxArea, rng);
+  let obstacles = pickObstacles(config.size, config.obstacleCount, obstacleStyle, rng);
+
+  // Sample several candidate tilings and choose the most interlocking, varied puzzle
+  let bestRects: Rect[] | null = null;
+  let bestScore = -Infinity;
+  const sampleAttempts = 6;
+
+  for (let i = 0; i < sampleAttempts; i++) {
+    const sampleRng = createRng(`${config.seed}:sample:${i}`);
+    const cand = tileGrid(config.size, obstacles, config.maxArea, sampleRng);
+    if (!cand) continue;
+    const sc = scoreTilingVariety(cand, config.size, config.minRectCount ?? 0);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestRects = cand;
+    }
+  }
+
+  let rects = bestRects;
 
   // Fallback retries if an obstacle pattern proves tight
   if (!rects) {
     for (let retry = 1; retry <= 6 && !rects; retry++) {
       const retryRng = createRng(`${config.seed}:retry:${retry}`);
-      obstacles = retry < 4 ? pickObstacles(config.size, Math.max(0, config.obstacleCount - 1), retryRng) : [];
+      obstacles =
+        retry < 4
+          ? pickObstacles(config.size, Math.max(0, config.obstacleCount - 1), 'asymmetric', retryRng)
+          : [];
       rects = tileGrid(config.size, obstacles, config.maxArea, retryRng);
     }
   }
 
-  // Ultimate deterministic fallback: simple horizontal strips (guaranteed valid for any size >= 4)
+  // Ultimate deterministic fallback: guaranteed valid for any size >= 4
   if (!rects) {
     obstacles = [];
     rects = [];
@@ -306,10 +407,10 @@ function buildPuzzle(config: GenerationConfig): Puzzle {
     }
   }
 
-  // Assign 2x Multiplier clues (prefer larger rectangles not already wild)
+  // Assign 2x Multiplier clues (prefer rectangles not already wild)
   const multCandidates = rects
     .map((rect, idx) => ({ rect, idx, area: (rect.r2 - rect.r1 + 1) * (rect.c2 - rect.c1 + 1) }))
-    .filter((item) => kinds[item.idx] === 'standard' && item.area >= 4);
+    .filter((item) => kinds[item.idx] === 'standard' && item.area >= 3);
   shuffleInPlace(multCandidates, rng);
 
   let multPlaced = 0;
@@ -326,14 +427,30 @@ function buildPuzzle(config: GenerationConfig): Puzzle {
     const h = rect.r2 - rect.r1 + 1;
     const w = rect.c2 - rect.c1 + 1;
     const area = w * h;
-    const clueRow = rect.r1 + Math.floor(rng() * h);
-    const clueCol = rect.c1 + Math.floor(rng() * w);
+
+    // Prefer off-center / edge clue placements to require real spatial deduction
+    const cells: CellCoord[] = [];
+    for (let r = rect.r1; r <= rect.r2; r++) {
+      for (let c = rect.c1; c <= rect.c2; c++) {
+        cells.push({ row: r, col: c });
+      }
+    }
+    const edgeCells = cells.filter(
+      (cell) =>
+        cell.row === rect.r1 ||
+        cell.row === rect.r2 ||
+        cell.col === rect.c1 ||
+        cell.col === rect.c2
+    );
+    const pool = edgeCells.length > 0 && rng() < 0.78 ? edgeCells : cells;
+    const picked = pool[Math.floor(rng() * pool.length)];
+
     const clueId = `clue_${idx}`;
 
     clues.push({
       id: clueId,
-      row: clueRow,
-      col: clueCol,
+      row: picked.row,
+      col: picked.col,
       area,
       kind: kinds[idx],
     });
@@ -367,40 +484,103 @@ export function getCampaignTierInfo(levelNumber: number): {
   tierName: string;
   size: number;
   obstacleCount: number;
+  obstacleStyle: ObstacleStyle;
   wildCount: number;
   multiplierCount: number;
   maxArea: number;
+  minRectCount: number;
 } {
   const lv = Math.max(1, Math.min(CAMPAIGN_TOTAL_LEVELS, Math.floor(levelNumber)));
 
-  if (lv <= 10) {
+  // Opening 5 levels are curated to immediately introduce real variety & escalating challenge
+  if (lv === 1) {
     return {
-      tierName: 'Atelier I · Novice',
+      tierName: 'Atelier I · First Cut',
       size: 4,
       obstacleCount: 0,
+      obstacleStyle: 'none',
       wildCount: 0,
-      multiplierCount: lv >= 6 ? 1 : 0,
-      maxArea: 6,
+      multiplierCount: 0,
+      maxArea: 5,
+      minRectCount: 5,
     };
   }
-  if (lv <= 35) {
+  if (lv === 2) {
     return {
-      tierName: 'Atelier I · Novice',
+      tierName: 'Atelier I · Interlock',
       size: 5,
-      obstacleCount: lv >= 15 ? 1 : 0,
+      obstacleCount: 0,
+      obstacleStyle: 'none',
       wildCount: 0,
-      multiplierCount: lv >= 12 ? 1 : 0,
+      multiplierCount: 1,
+      maxArea: 6,
+      minRectCount: 6,
+    };
+  }
+  if (lv === 3) {
+    return {
+      tierName: 'Atelier I · Center Void',
+      size: 5,
+      obstacleCount: 1,
+      obstacleStyle: 'center',
+      wildCount: 0,
+      multiplierCount: 1,
+      maxArea: 6,
+      minRectCount: 6,
+    };
+  }
+  if (lv === 4) {
+    return {
+      tierName: 'Atelier I · Twin Pillars',
+      size: 6,
+      obstacleCount: 2,
+      obstacleStyle: 'diagonal',
+      wildCount: 1,
+      multiplierCount: 1,
       maxArea: 8,
+      minRectCount: 8,
+    };
+  }
+  if (lv === 5) {
+    return {
+      tierName: 'Atelier I · Crucible',
+      size: 6,
+      obstacleCount: 2,
+      obstacleStyle: 'asymmetric',
+      wildCount: 1,
+      multiplierCount: 2,
+      maxArea: 9,
+      minRectCount: 9,
+    };
+  }
+
+  const styles: ObstacleStyle[] = ['diagonal', 'asymmetric', 'corners_in', 'center'];
+  const rotatingStyle = styles[lv % styles.length];
+
+  if (lv <= 25) {
+    const size = lv % 3 === 0 ? 7 : 6;
+    return {
+      tierName: 'Atelier I · Apprentice',
+      size,
+      obstacleCount: lv % 4 === 0 ? 0 : size === 7 ? 2 : 1,
+      obstacleStyle: lv % 4 === 0 ? 'none' : rotatingStyle,
+      wildCount: lv % 2 === 0 ? 1 : 0,
+      multiplierCount: lv % 3 === 0 ? 2 : 1,
+      maxArea: size === 7 ? 10 : 8,
+      minRectCount: size === 7 ? 10 : 8,
     };
   }
   if (lv <= 120) {
+    const size = lv % 4 === 0 ? 7 : 6;
     return {
       tierName: 'Atelier II · Architect',
-      size: 6,
+      size,
       obstacleCount: lv % 3 === 0 ? 2 : 1,
-      wildCount: lv >= 50 && lv % 2 === 0 ? 1 : 0,
-      multiplierCount: 1,
+      obstacleStyle: rotatingStyle,
+      wildCount: lv % 2 === 0 ? 1 : 0,
+      multiplierCount: 2,
       maxArea: 9,
+      minRectCount: size === 7 ? 11 : 8,
     };
   }
   if (lv <= 350) {
@@ -408,9 +588,11 @@ export function getCampaignTierInfo(levelNumber: number): {
       tierName: 'Atelier III · Tactician',
       size: 7,
       obstacleCount: lv % 2 === 0 ? 2 : 3,
+      obstacleStyle: rotatingStyle,
       wildCount: 1,
       multiplierCount: 2,
       maxArea: 10,
+      minRectCount: 11,
     };
   }
   if (lv <= 700) {
@@ -418,18 +600,22 @@ export function getCampaignTierInfo(levelNumber: number): {
       tierName: 'Atelier IV · Prism',
       size: 8,
       obstacleCount: 3,
+      obstacleStyle: rotatingStyle,
       wildCount: lv % 2 === 0 ? 2 : 1,
       multiplierCount: 2,
       maxArea: 12,
+      minRectCount: 13,
     };
   }
   return {
     tierName: 'Atelier V · Grandmaster',
     size: lv >= 950 ? 10 : 9,
     obstacleCount: 4,
+    obstacleStyle: rotatingStyle,
     wildCount: 2,
     multiplierCount: 3,
     maxArea: 14,
+    minRectCount: lv >= 950 ? 18 : 15,
   };
 }
 
@@ -438,7 +624,7 @@ export function generateCampaignPuzzle(levelNumber: number): Puzzle {
   const tier = getCampaignTierInfo(lv);
   return buildPuzzle({
     id: `campaign-${lv}`,
-    seed: `solve-the-square:campaign:v1:${lv}`,
+    seed: `solve-the-square:campaign:v2:${lv}`,
     mode: 'campaign',
     levelNumber: lv,
     ...tier,
@@ -448,48 +634,55 @@ export function generateCampaignPuzzle(levelNumber: number): Puzzle {
 export function generateDailyPuzzle(dateKey = getTodayDateKey()): Puzzle {
   return buildPuzzle({
     id: `daily-${dateKey}`,
-    seed: `solve-the-square:daily:v1:${dateKey}`,
+    seed: `solve-the-square:daily:v2:${dateKey}`,
     mode: 'daily',
     dateKey,
     size: 7,
     tierName: 'Global Daily Challenge',
     obstacleCount: 2,
+    obstacleStyle: 'diagonal',
     wildCount: 1,
     multiplierCount: 2,
     maxArea: 10,
+    minRectCount: 11,
   });
 }
 
 export function generateEndlessPuzzle(sessionSeed: string, roundNumber: number): Puzzle {
   const r = Math.max(1, roundNumber);
-  const size = r <= 2 ? 4 : r <= 5 ? 5 : r <= 9 ? 6 : r <= 14 ? 7 : 8;
+  const size = r === 1 ? 5 : r <= 3 ? 6 : r <= 7 ? 7 : 8;
+  const styles: ObstacleStyle[] = ['center', 'diagonal', 'asymmetric', 'corners_in'];
   return buildPuzzle({
     id: `endless-${sessionSeed}-${r}`,
-    seed: `solve-the-square:endless:${sessionSeed}:${r}`,
+    seed: `solve-the-square:endless:v2:${sessionSeed}:${r}`,
     mode: 'endless',
     roundNumber: r,
     size,
     tierName: `Endless Flow · Round ${r}`,
-    obstacleCount: r >= 3 ? Math.min(3, Math.floor(r / 3)) : 0,
-    wildCount: r >= 5 ? 1 : 0,
-    multiplierCount: r >= 2 ? 1 : 0,
-    maxArea: size <= 5 ? 8 : 10,
+    obstacleCount: r >= 2 ? Math.min(3, Math.ceil(r / 2)) : 0,
+    obstacleStyle: r >= 2 ? styles[r % styles.length] : 'none',
+    wildCount: r >= 3 ? 1 : 0,
+    multiplierCount: 1,
+    maxArea: size <= 5 ? 7 : size <= 6 ? 9 : 11,
+    minRectCount: size + 2,
   });
 }
 
 export function generateBlitzPuzzle(sessionSeed: string, roundNumber: number): Puzzle {
   const r = Math.max(1, roundNumber);
-  const size = r <= 2 ? 4 : r <= 5 ? 5 : 6;
+  const size = r === 1 ? 4 : r <= 3 ? 5 : r <= 6 ? 6 : 7;
   return buildPuzzle({
     id: `blitz-${sessionSeed}-${r}`,
-    seed: `solve-the-square:blitz:${sessionSeed}:${r}`,
+    seed: `solve-the-square:blitz:v2:${sessionSeed}:${r}`,
     mode: 'blitz',
     roundNumber: r,
     size,
     tierName: `Ranked Blitz · Board ${r}`,
-    obstacleCount: r >= 4 ? 1 : 0,
-    wildCount: r >= 6 ? 1 : 0,
+    obstacleCount: r >= 3 ? (r >= 6 ? 2 : 1) : 0,
+    obstacleStyle: r % 2 === 0 ? 'diagonal' : 'center',
+    wildCount: r >= 5 ? 1 : 0,
     multiplierCount: 1,
-    maxArea: size <= 4 ? 6 : 8,
+    maxArea: size <= 4 ? 5 : size <= 5 ? 7 : 9,
+    minRectCount: size + 1,
   });
 }

@@ -90,6 +90,8 @@ export function App() {
   // Auth & legal state
   const [authLoading, setAuthLoading] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [showGuestPrompt, setShowGuestPrompt] = useState(false);
   const [requiresLegalReaccept, setRequiresLegalReaccept] = useState(false);
   const [providers, setProviders] = useState<AuthProvidersInfo | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null);
@@ -218,7 +220,7 @@ export function App() {
 
   // Game timer & Blitz countdown
   useEffect(() => {
-    if (!user || requiresLegalReaccept || solved || (mode === 'blitz' && blitzFinished)) {
+    if ((!user && !guestMode) || requiresLegalReaccept || solved || (mode === 'blitz' && blitzFinished)) {
       return;
     }
     const tickMs = 100;
@@ -235,9 +237,9 @@ export function App() {
       }
     }, tickMs);
     return () => window.clearInterval(id);
-  }, [user, requiresLegalReaccept, solved, mode, blitzFinished]);
+  }, [user, guestMode, requiresLegalReaccept, solved, mode, blitzFinished]);
 
-  // Submit Blitz score automatically when timer expires
+  // Submit Blitz score automatically when timer expires (signed-in users only)
   useEffect(() => {
     if (mode === 'blitz' && blitzFinished && blitzScore > 0 && user) {
       const boardsCleared = Math.max(1, blitzRound - 1);
@@ -291,60 +293,68 @@ export function App() {
             ? puzzle.dateKey ?? todayKey
             : `${puzzle.mode}-${puzzle.roundNumber ?? 1}`;
 
-      // Persist progress to Cloudflare Functions
-      api
-        .saveProgress({
-          mode: puzzle.mode,
-          levelKey,
-          timeMs: finalElapsedMs,
-          score: breakdown.totalScore,
-          stars: breakdown.stars,
-          hintsUsed: finalHints,
-        })
-        .then((res) => {
-          setProgress((prev) => {
-            const filtered = prev.filter(
-              (p) => !(p.mode === res.entry.mode && p.levelKey === res.entry.levelKey)
-            );
-            return [res.entry, ...filtered];
-          });
-        })
-        .catch(() => {});
+      // Only persist progress & leaderboard entries for signed-in users
+      if (user) {
+        api
+          .saveProgress({
+            mode: puzzle.mode,
+            levelKey,
+            timeMs: finalElapsedMs,
+            score: breakdown.totalScore,
+            stars: breakdown.stars,
+            hintsUsed: finalHints,
+          })
+          .then((res) => {
+            setProgress((prev) => {
+              const filtered = prev.filter(
+                (p) => !(p.mode === res.entry.mode && p.levelKey === res.entry.levelKey)
+              );
+              return [res.entry, ...filtered];
+            });
+          })
+          .catch(() => {});
+      }
 
       if (puzzle.mode === 'daily') {
-        api
-          .submitLeaderboardScore({
-            mode: 'daily',
-            periodKey: puzzle.dateKey ?? todayKey,
-            score: breakdown.totalScore,
-            timeMs: finalElapsedMs,
-            boardsCleared: 1,
-          })
-          .catch(() => {});
+        if (user) {
+          api
+            .submitLeaderboardScore({
+              mode: 'daily',
+              periodKey: puzzle.dateKey ?? todayKey,
+              score: breakdown.totalScore,
+              timeMs: finalElapsedMs,
+              boardsCleared: 1,
+            })
+            .catch(() => {});
+        }
         setShowVictoryModal(true);
       } else if (puzzle.mode === 'campaign') {
-        api
-          .submitLeaderboardScore({
-            mode: 'campaign',
-            periodKey: 'all',
-            score: breakdown.totalScore,
-            timeMs: finalElapsedMs,
-            boardsCleared: puzzle.levelNumber ?? 1,
-          })
-          .catch(() => {});
+        if (user) {
+          api
+            .submitLeaderboardScore({
+              mode: 'campaign',
+              periodKey: 'all',
+              score: breakdown.totalScore,
+              timeMs: finalElapsedMs,
+              boardsCleared: puzzle.levelNumber ?? 1,
+            })
+            .catch(() => {});
+        }
         setShowVictoryModal(true);
       } else if (puzzle.mode === 'endless') {
         const nextTotal = endlessTotalScore + breakdown.totalScore;
         setEndlessTotalScore(nextTotal);
-        api
-          .submitLeaderboardScore({
-            mode: 'endless',
-            periodKey: 'all',
-            score: nextTotal,
-            timeMs: finalElapsedMs,
-            boardsCleared: endlessRound,
-          })
-          .catch(() => {});
+        if (user) {
+          api
+            .submitLeaderboardScore({
+              mode: 'endless',
+              periodKey: 'all',
+              score: nextTotal,
+              timeMs: finalElapsedMs,
+              boardsCleared: endlessRound,
+            })
+            .catch(() => {});
+        }
         setShowVictoryModal(true);
       } else if (puzzle.mode === 'blitz') {
         setBlitzScore((prev) => prev + breakdown.totalScore);
@@ -358,7 +368,7 @@ export function App() {
         }, 520);
       }
     },
-    [puzzle, todayKey, endlessTotalScore, endlessRound]
+    [user, puzzle, todayKey, endlessTotalScore, endlessRound]
   );
 
   const handleAttemptPlace = useCallback(
@@ -511,7 +521,7 @@ export function App() {
 
   // Keyboard shortcuts
   useEffect(() => {
-    if (!user || requiresLegalReaccept) return;
+    if ((!user && !guestMode) || requiresLegalReaccept) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -527,7 +537,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [user, requiresLegalReaccept, handleUndo, handleHint, handleReset]);
+  }, [user, guestMode, requiresLegalReaccept, handleUndo, handleHint, handleReset]);
 
   function switchMode(nextMode: GameMode) {
     setMode(nextMode);
@@ -560,10 +570,20 @@ export function App() {
   async function handleLogout() {
     await api.logout().catch(() => {});
     setUser(null);
+    setGuestMode(false);
     setProgress([]);
     setShowLeaderboard(false);
     setShowStats(false);
     setShowVictoryModal(false);
+    setShowGuestPrompt(false);
+  }
+
+  function openSignInFromGuest() {
+    setShowLeaderboard(false);
+    setShowStats(false);
+    setShowVictoryModal(false);
+    setShowGuestPrompt(false);
+    setGuestMode(false);
   }
 
   async function handleReacceptLegal() {
@@ -589,8 +609,8 @@ export function App() {
     );
   }
 
-  // Strictly block unauthenticated users behind the Sign-In + T&C/Privacy Gate
-  if (!user) {
+  // Gate visitors behind Sign-In + T&C/Privacy (with Try as Guest option)
+  if (!user && !guestMode) {
     return (
       <>
         <AuthGate
@@ -599,6 +619,11 @@ export function App() {
           onThemeChange={setTheme}
           onAuthenticated={(authedUser) => {
             setUser(authedUser);
+            setGuestMode(false);
+            setRequiresLegalReaccept(false);
+          }}
+          onContinueAsGuest={() => {
+            setGuestMode(true);
             setRequiresLegalReaccept(false);
           }}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
@@ -616,6 +641,7 @@ export function App() {
     );
   }
 
+  const isGuest = !user && guestMode;
   const playableCells = getPlayableCellCount(puzzle);
   const coveredCells = getCoveredCellCount(puzzle ? placedRects : []);
   const coveragePct = playableCells > 0 ? Math.round((coveredCells / playableCells) * 100) : 0;
@@ -714,7 +740,7 @@ export function App() {
               className="btn btn-secondary btn-icon"
               title="Leaderboard"
               aria-label="Open leaderboard"
-              onClick={() => setShowLeaderboard(true)}
+              onClick={() => (isGuest ? setShowGuestPrompt(true) : setShowLeaderboard(true))}
             >
               <Trophy size={16} />
             </button>
@@ -725,28 +751,51 @@ export function App() {
               className="btn btn-secondary btn-icon"
               title="Player stats"
               aria-label="Open player stats"
-              onClick={() => setShowStats(true)}
+              onClick={() => (isGuest ? setShowGuestPrompt(true) : setShowStats(true))}
             >
               <BarChart3 size={16} />
             </button>
 
-            <div className="user-pill">
-              <span>@{user.username}</span>
+            {user ? (
+              <div className="user-pill">
+                <span>@{user.username}</span>
+                <button
+                  type="button"
+                  id="logout-btn"
+                  className="btn btn-ghost btn-icon"
+                  style={{ width: 28, height: 28 }}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={14} />
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                id="logout-btn"
-                className="btn btn-ghost btn-icon"
-                style={{ width: 28, height: 28 }}
-                title="Sign out"
-                aria-label="Sign out"
-                onClick={handleLogout}
+                id="guest-signin-btn"
+                className="btn btn-primary btn-sm"
+                onClick={openSignInFromGuest}
               >
-                <LogOut size={14} />
+                Sign In
               </button>
-            </div>
+            )}
           </div>
         </div>
       </header>
+
+      {isGuest && (
+        <div className="guest-banner" role="status">
+          <span>
+            <strong>Guest Preview</strong> — Try any mode freely. Progress &amp; leaderboard scores
+            are not saved until you sign in.
+          </span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openSignInFromGuest}>
+            Sign In to Save
+          </button>
+        </div>
+      )}
 
       <main className="game-main">
         <section className="board-column" aria-label="Active puzzle board">
@@ -973,14 +1022,22 @@ export function App() {
 
       <footer className="footer-legal-strip">
         <span>
-          Signed in as <strong>@{user.username}</strong> · Edge storage:{' '}
-          <strong>
-            {providers?.storageMode === 'd1'
-              ? 'Cloudflare D1'
-              : providers?.storageMode === 'kv'
-                ? 'Cloudflare KV'
-                : 'Preview Mode'}
-          </strong>
+          {user ? (
+            <>
+              Signed in as <strong>@{user.username}</strong> · Edge storage:{' '}
+              <strong>
+                {providers?.storageMode === 'd1'
+                  ? 'Cloudflare D1'
+                  : providers?.storageMode === 'kv'
+                    ? 'Cloudflare KV'
+                    : 'Preview Mode'}
+              </strong>
+            </>
+          ) : (
+            <>
+              Playing as <strong>Guest</strong> · Progress is not saved until you sign in
+            </>
+          )}
         </span>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button
@@ -1001,7 +1058,7 @@ export function App() {
       </footer>
 
       {/* Forced legal re-acceptance modal if legal version updates */}
-      {requiresLegalReaccept && (
+      {user && requiresLegalReaccept && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card">
             <h2 className="modal-title">Updated Terms &amp; Privacy Policy</h2>
@@ -1043,6 +1100,36 @@ export function App() {
         </div>
       )}
 
+      {/* Guest prompt modal when clicking Leaderboard or Stats */}
+      {isGuest && showGuestPrompt && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowGuestPrompt(false)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">Sign In to Save Progress</h2>
+            <p className="modal-subtitle">
+              Guest play lets you try every game mode right away, but Campaign stars, player stats,
+              and global leaderboards require a free signed-in account.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowGuestPrompt(false)}
+              >
+                Keep Trying as Guest
+              </button>
+              <button type="button" className="btn btn-primary" onClick={openSignInFromGuest}>
+                Sign In / Create Account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Blitz finished summary modal */}
       {mode === 'blitz' && blitzFinished && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
@@ -1051,7 +1138,9 @@ export function App() {
               <div>
                 <h2 className="modal-title">Time&apos;s Up — Blitz Complete</h2>
                 <p className="modal-subtitle">
-                  Your Ranked Blitz run has been recorded to the leaderboard.
+                  {user
+                    ? 'Your Ranked Blitz run has been recorded to the leaderboard.'
+                    : 'Playing as Guest — sign in to save your Ranked Blitz scores.'}
                 </p>
               </div>
             </div>
@@ -1065,15 +1154,21 @@ export function App() {
                 <strong>{Math.max(0, blitzRound - 1)}</strong>
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowLeaderboard(true)}
-              >
-                <Trophy size={15} />
-                View Rankings
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+              {user ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowLeaderboard(true)}
+                >
+                  <Trophy size={15} />
+                  View Rankings
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary" onClick={openSignInFromGuest}>
+                  Sign In to Save
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
@@ -1094,6 +1189,8 @@ export function App() {
           hintsUsed={hintsUsed}
           peakCombo={peakCombo}
           score={victoryScore}
+          isGuest={isGuest}
+          onRequestSignIn={openSignInFromGuest}
           onNext={handleNextAfterVictory}
           onReplay={() => {
             setShowVictoryModal(false);
@@ -1107,7 +1204,7 @@ export function App() {
         />
       )}
 
-      {showLeaderboard && (
+      {user && showLeaderboard && (
         <LeaderboardModal
           initialMode={mode}
           currentUserId={user.id}
@@ -1115,7 +1212,7 @@ export function App() {
         />
       )}
 
-      {showStats && (
+      {user && showStats && (
         <StatsModal
           user={user}
           progress={progress}

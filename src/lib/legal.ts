@@ -36,7 +36,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     heading: '3. Edge Hosting & Storage',
-    body: 'Application assets and serverless functions run on Cloudflare Pages. Persistent player data is stored in Cloudflare D1 (or KV when configured) controlled by the site operator. Local visual preferences (selected theme and audio mute toggle) are saved solely in your browser localStorage.',
+    body: 'Application assets and serverless functions run on Cloudflare Workers. Persistent player data for signed-in accounts is stored in Cloudflare D1 controlled by the site operator. Guest play is temporary and is not saved to our servers. Local visual preferences (selected theme and audio mute toggle) are saved solely in your browser localStorage.',
   },
   {
     heading: '4. Data Control & Deletion',

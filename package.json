@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "lint": "oxlint",
     "preview": "vite preview",
-    "cf:dev": "npm run build && wrangler pages dev dist",
+    "cf:dev": "npm run build && wrangler dev",
+    "cf:deploy": "npm run build && wrangler deploy",
     "cf:migrate:local": "wrangler d1 migrations apply solve-the-square-db --local",
     "cf:migrate:remote": "wrangler d1 migrations apply solve-the-square-db --remote"
   },

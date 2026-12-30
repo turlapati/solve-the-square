@@ -26,7 +26,7 @@ A tactile, high-craft reimagining of **Solve The Square** built with **React + T
 2. Set:
    - **Build command**: `npm run build`
    - **Deploy command**: `npx wrangler deploy`
-3. After the project is created, go to **Settings → Build → Branch control** and change **Production branch** from `main` to **`dev`** (then click **Retry / Trigger build** on `dev`).
+3. After the project is created, go to **Settings → Build → Branch control**, change **Production branch** from `main` to **`dev`**, ensure **Production builds** are enabled, and push a commit (or trigger a build from **Deployments**).
 4. **D1 Database (`DB`)**:
    - `wrangler.toml` declares `[[d1_databases]] binding = "DB" database_name = "solve-the-square-db"`.
    - Cloudflare Workers automatically provisions and links `solve-the-square-db` on first deploy (or you can inspect/attach a specific D1 database under **Settings → Bindings**).

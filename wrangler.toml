@@ -1,0 +1,10 @@
+name = "solve-the-square"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# Bind your Cloudflare D1 database (binding name: DB) and secrets
+# (SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+# GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET) in:
+# Cloudflare Dashboard -> Workers & Pages -> solve-the-square -> Settings
+#
+# See wrangler.example.toml and README.md for local D1 and OAuth setup.

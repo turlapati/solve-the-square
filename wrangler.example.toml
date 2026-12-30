@@ -1,0 +1,15 @@
+name = "solve-the-square"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# Copy to wrangler.toml (or bind in Cloudflare Pages Dashboard -> Settings -> Bindings)
+[[d1_databases]]
+binding = "DB"
+database_name = "solve-the-square-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Optional KV fallback (only needed if you prefer KV over D1)
+# [[kv_namespaces]]
+# binding = "KV"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

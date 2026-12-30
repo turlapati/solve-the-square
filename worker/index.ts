@@ -98,6 +98,10 @@ export default {
   ): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.pathname === '/api/health') {
+      return jsonResponse({ ok: true, service: 'solve-the-square' });
+    }
+
     if (url.pathname.startsWith('/api/')) {
       for (const route of ROUTES) {
         const match = url.pathname.match(route.pattern);

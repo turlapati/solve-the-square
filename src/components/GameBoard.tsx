@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../game/audio';
 import type { CellCoord, PlacedRect, Puzzle, Rect } from '../game/types';
-import { normalizeRect, rectDimensions, validateCandidateRect } from '../game/validator';
+import {
+  normalizeRect,
+  rectDimensions,
+  rectsOverlap,
+  validateCandidateRect,
+} from '../game/validator';
 
 interface GameBoardProps {
   puzzle: Puzzle;
@@ -18,18 +23,10 @@ function getBoardGapPx(size: number): number {
   return 5;
 }
 
-function rectStyle(rect: Rect, size: number, gapPx: number): React.CSSProperties {
-  const gapTotal = (size - 1) * gapPx;
-  const colSpan = rect.c2 - rect.c1 + 1;
-  const rowSpan = rect.r2 - rect.r1 + 1;
-
-  // Exact CSS calc aligning overlays pixel-for-pixel with the CSS grid tracks
-  const cellExpr = `(100% - ${gapTotal}px) / ${size}`;
+function gridPlacementStyle(rect: Rect): React.CSSProperties {
   return {
-    left: `calc(${rect.c1} * (${cellExpr} + ${gapPx}px))`,
-    top: `calc(${rect.r1} * (${cellExpr} + ${gapPx}px))`,
-    width: `calc(${colSpan} * (${cellExpr}) + ${(colSpan - 1) * gapPx}px)`,
-    height: `calc(${rowSpan} * (${cellExpr}) + ${(rowSpan - 1) * gapPx}px)`,
+    gridColumn: `${rect.c1 + 1} / ${rect.c2 + 2}`,
+    gridRow: `${rect.r1 + 1} / ${rect.r2 + 2}`,
   };
 }
 
@@ -109,7 +106,6 @@ export function GameBoard({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (solved) return;
     if (e.button === 2) {
-      // Right-click lifts a placed rectangle immediately
       const cell = pointToCell(e.clientX, e.clientY);
       if (cell) {
         const hit = findRectAtCell(cell);
@@ -216,76 +212,83 @@ export function GameBoard({
       onContextMenu={(e) => e.preventDefault()}
       aria-label={`${puzzle.size} by ${puzzle.size} Solve The Square puzzle board`}
     >
-      {/* Base grid cells */}
-      <div ref={gridRef} className="board-grid" style={gridTemplate}>
-        {Array.from({ length: puzzle.size * puzzle.size }).map((_, idx) => {
-          const row = Math.floor(idx / puzzle.size);
-          const col = idx % puzzle.size;
-          const isObs = obstacleSet.has(`${row},${col}`);
-          return (
-            <div
-              key={`${row}-${col}`}
-              className={`board-cell ${isObs ? 'is-obstacle' : ''}`}
-              data-row={row}
-              data-col={col}
-            />
-          );
-        })}
-      </div>
+      <div className="board-inner">
+        {/* Layer 1: Base grid cells & obstacle voids */}
+        <div ref={gridRef} className="board-grid" style={gridTemplate}>
+          {Array.from({ length: puzzle.size * puzzle.size }).map((_, idx) => {
+            const row = Math.floor(idx / puzzle.size);
+            const col = idx % puzzle.size;
+            const isObs = obstacleSet.has(`${row},${col}`);
+            return (
+              <div
+                key={`${row}-${col}`}
+                className={`board-cell ${isObs ? 'is-obstacle' : ''}`}
+                data-row={row}
+                data-col={col}
+              />
+            );
+          })}
+        </div>
 
-      {/* Placed tactile ceramic rectangles */}
-      <div className="board-overlay-layer">
-        {placedRects.map((rect, idx) => (
-          <div
-            key={rect.id}
-            className={`placed-rect tile-color-${rect.colorIndex % 6} ${solved ? 'is-victory' : ''}`}
-            style={{
-              ...rectStyle(rect, puzzle.size, gapPx),
-              animationDelay: solved ? `${idx * 45}ms` : undefined,
-            }}
-            title="Tap or right-click to remove rectangle"
-          />
-        ))}
+        {/* Layer 2: Placed tactile ceramic rectangles on exact same CSS Grid tracks */}
+        <div className="board-overlay-layer" style={gridTemplate}>
+          {placedRects.map((rect, idx) => {
+            const willReplace = previewRect !== null && rectsOverlap(rect, previewRect);
+            return (
+              <div
+                key={rect.id}
+                className={`placed-rect tile-color-${rect.colorIndex % 6} ${solved ? 'is-victory' : ''} ${willReplace ? 'will-replace' : ''}`}
+                style={{
+                  ...gridPlacementStyle(rect),
+                  animationDelay: solved ? `${idx * 45}ms` : undefined,
+                }}
+                title="Tap or right-click to remove rectangle"
+              />
+            );
+          })}
+        </div>
 
-        {/* Live drag preview */}
+        {/* Layer 3: Live drag selection preview on exact same CSS Grid tracks */}
         {previewRect && previewValidation && (
-          <div
-            className={`drag-preview ${previewStateClass}`}
-            style={rectStyle(previewRect, puzzle.size, gapPx)}
-          >
-            <span className="drag-readout">
-              {previewValidation.width}×{previewValidation.height} = {previewValidation.area}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Clue numbers rendered crisp on top */}
-      <div className="clue-layer" style={gridTemplate}>
-        {Array.from({ length: puzzle.size * puzzle.size }).map((_, idx) => {
-          const row = Math.floor(idx / puzzle.size);
-          const col = idx % puzzle.size;
-          const clue = clueMap.get(`${row},${col}`);
-          if (!clue) return <div key={`${row}-${col}`} className="clue-slot" />;
-
-          const isCovered = coveredClueIds.has(clue.id);
-          return (
-            <div key={clue.id} className="clue-slot">
-              <span
-                className={`clue-badge kind-${clue.kind} ${isCovered ? 'covered' : ''}`}
-                title={
-                  clue.kind === 'wild'
-                    ? 'Wild clue: match any rectangle of area 2 or more'
-                    : clue.kind === 'multiplier'
-                      ? `2× Bonus clue: enclose an exact area of ${clue.area}`
-                      : `Enclose an exact area of ${clue.area}`
-                }
-              >
-                {clue.kind === 'wild' ? '?' : clue.area}
+          <div className="board-drag-layer" style={gridTemplate}>
+            <div
+              className={`drag-preview ${previewStateClass}`}
+              style={gridPlacementStyle(previewRect)}
+            >
+              <span className="drag-readout">
+                {previewValidation.width}×{previewValidation.height} = {previewValidation.area}
               </span>
             </div>
-          );
-        })}
+          </div>
+        )}
+
+        {/* Layer 4: Crisp clue numbers aligned on exact same CSS Grid tracks */}
+        <div className="clue-layer" style={gridTemplate}>
+          {Array.from({ length: puzzle.size * puzzle.size }).map((_, idx) => {
+            const row = Math.floor(idx / puzzle.size);
+            const col = idx % puzzle.size;
+            const clue = clueMap.get(`${row},${col}`);
+            if (!clue) return <div key={`${row}-${col}`} className="clue-slot" />;
+
+            const isCovered = coveredClueIds.has(clue.id);
+            return (
+              <div key={clue.id} className="clue-slot">
+                <span
+                  className={`clue-badge kind-${clue.kind} ${isCovered ? 'covered' : ''}`}
+                  title={
+                    clue.kind === 'wild'
+                      ? 'Wild clue: match any rectangle of area 2 or more'
+                      : clue.kind === 'multiplier'
+                        ? `2× Bonus clue: enclose an exact area of ${clue.area}`
+                        : `Enclose an exact area of ${clue.area}`
+                  }
+                >
+                  {clue.kind === 'wild' ? '?' : clue.area}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

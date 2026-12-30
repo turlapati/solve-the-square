@@ -21,6 +21,7 @@ import { AuthGate } from './components/AuthGate';
 import { GameBoard } from './components/GameBoard';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { LegalModal } from './components/LegalModal';
+import { ModalPortal } from './components/ModalPortal';
 import { StatsModal } from './components/StatsModal';
 import { VictoryModal } from './components/VictoryModal';
 import { soundEngine } from './game/audio';
@@ -584,6 +585,7 @@ export function App() {
     setShowVictoryModal(false);
     setShowGuestPrompt(false);
     setGuestMode(false);
+    window.scrollTo({ top: 0 });
   }
 
   async function handleReacceptLegal() {
@@ -621,10 +623,12 @@ export function App() {
             setUser(authedUser);
             setGuestMode(false);
             setRequiresLegalReaccept(false);
+            window.scrollTo({ top: 0 });
           }}
           onContinueAsGuest={() => {
             setGuestMode(true);
             setRequiresLegalReaccept(false);
+            window.scrollTo({ top: 0 });
           }}
           onOpenLegal={(tab) => setLegalModalTab(tab)}
           initialError={initialAuthError}
@@ -1024,14 +1028,7 @@ export function App() {
         <span>
           {user ? (
             <>
-              Signed in as <strong>@{user.username}</strong> · Edge storage:{' '}
-              <strong>
-                {providers?.storageMode === 'd1'
-                  ? 'Cloudflare D1'
-                  : providers?.storageMode === 'kv'
-                    ? 'Cloudflare KV'
-                    : 'Preview Mode'}
-              </strong>
+              Signed in as <strong>@{user.username}</strong>
             </>
           ) : (
             <>
@@ -1059,126 +1056,132 @@ export function App() {
 
       {/* Forced legal re-acceptance modal if legal version updates */}
       {user && requiresLegalReaccept && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card">
-            <h2 className="modal-title">Updated Terms &amp; Privacy Policy</h2>
-            <p className="modal-subtitle">
-              Please review and accept the latest Terms &amp; Conditions and Privacy Policy to
-              continue playing Solve The Square.
-            </p>
-            <div className="legal-box">
-              <p className="legal-summary">
-                <ShieldCheck size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                View the updated{' '}
-                <button
-                  type="button"
-                  className="inline-link-btn"
-                  onClick={() => setLegalModalTab('terms')}
-                >
-                  Terms &amp; Conditions
-                </button>{' '}
-                and{' '}
-                <button
-                  type="button"
-                  className="inline-link-btn"
-                  onClick={() => setLegalModalTab('privacy')}
-                >
-                  Privacy Policy
-                </button>
-                .
+        <ModalPortal>
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card">
+              <h2 className="modal-title">Updated Terms &amp; Privacy Policy</h2>
+              <p className="modal-subtitle">
+                Please review and accept the latest Terms &amp; Conditions and Privacy Policy to
+                continue playing Solve The Square.
               </p>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-                Sign Out
-              </button>
-              <button type="button" className="btn btn-primary" onClick={handleReacceptLegal}>
-                Accept &amp; Continue
-              </button>
+              <div className="legal-box">
+                <p className="legal-summary">
+                  <ShieldCheck size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                  View the updated{' '}
+                  <button
+                    type="button"
+                    className="inline-link-btn"
+                    onClick={() => setLegalModalTab('terms')}
+                  >
+                    Terms &amp; Conditions
+                  </button>{' '}
+                  and{' '}
+                  <button
+                    type="button"
+                    className="inline-link-btn"
+                    onClick={() => setLegalModalTab('privacy')}
+                  >
+                    Privacy Policy
+                  </button>
+                  .
+                </p>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+                  Sign Out
+                </button>
+                <button type="button" className="btn btn-primary" onClick={handleReacceptLegal}>
+                  Accept &amp; Continue
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Guest prompt modal when clicking Leaderboard or Stats */}
       {isGuest && showGuestPrompt && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setShowGuestPrompt(false)}
-        >
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Sign In to Save Progress</h2>
-            <p className="modal-subtitle">
-              Guest play lets you try every game mode right away, but Campaign stars, player stats,
-              and global leaderboards require a free signed-in account.
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowGuestPrompt(false)}
-              >
-                Keep Trying as Guest
-              </button>
-              <button type="button" className="btn btn-primary" onClick={openSignInFromGuest}>
-                Sign In / Create Account
-              </button>
+        <ModalPortal onClose={() => setShowGuestPrompt(false)}>
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setShowGuestPrompt(false)}
+          >
+            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+              <h2 className="modal-title">Sign In to Save Progress</h2>
+              <p className="modal-subtitle">
+                Guest play lets you try every game mode right away, but Campaign stars, player stats,
+                and global leaderboards require a free signed-in account.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowGuestPrompt(false)}
+                >
+                  Keep Trying as Guest
+                </button>
+                <button type="button" className="btn btn-primary" onClick={openSignInFromGuest}>
+                  Sign In / Create Account
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Blitz finished summary modal */}
       {mode === 'blitz' && blitzFinished && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card">
-            <div className="modal-header">
-              <div>
-                <h2 className="modal-title">Time&apos;s Up — Blitz Complete</h2>
-                <p className="modal-subtitle">
-                  {user
-                    ? 'Your Ranked Blitz run has been recorded to the leaderboard.'
-                    : 'Playing as Guest — sign in to save your Ranked Blitz scores.'}
-                </p>
+        <ModalPortal>
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card">
+              <div className="modal-header">
+                <div>
+                  <h2 className="modal-title">Time&apos;s Up — Blitz Complete</h2>
+                  <p className="modal-subtitle">
+                    {user
+                      ? 'Your Ranked Blitz run has been recorded to the leaderboard.'
+                      : 'Playing as Guest — sign in to save your Ranked Blitz scores.'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="stats-grid">
-              <div className="stat-tile">
-                <span>Final Score</span>
-                <strong>{blitzScore.toLocaleString()}</strong>
+              <div className="stats-grid">
+                <div className="stat-tile">
+                  <span>Final Score</span>
+                  <strong>{blitzScore.toLocaleString()}</strong>
+                </div>
+                <div className="stat-tile">
+                  <span>Boards Cleared</span>
+                  <strong>{Math.max(0, blitzRound - 1)}</strong>
+                </div>
               </div>
-              <div className="stat-tile">
-                <span>Boards Cleared</span>
-                <strong>{Math.max(0, blitzRound - 1)}</strong>
-              </div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {user ? (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+                {user ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowLeaderboard(true)}
+                  >
+                    <Trophy size={15} />
+                    View Rankings
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-secondary" onClick={openSignInFromGuest}>
+                    Sign In to Save
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowLeaderboard(true)}
+                  className="btn btn-primary"
+                  onClick={() => switchMode('blitz')}
                 >
-                  <Trophy size={15} />
-                  View Rankings
+                  Play Another Sprint
                 </button>
-              ) : (
-                <button type="button" className="btn btn-secondary" onClick={openSignInFromGuest}>
-                  Sign In to Save
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => switchMode('blitz')}
-              >
-                Play Another Sprint
-              </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {showVictoryModal && victoryScore && (

@@ -55,33 +55,23 @@ import {
   validateCandidateRect,
 } from './game/validator';
 import { api } from './lib/api';
-
-const THEME_OPTIONS: Array<{ id: ThemeId; label: string; color: string }> = [
-  { id: 'bauhaus', label: 'Bauhaus Atelier', color: '#D15835' },
-  { id: 'obsidian', label: 'Obsidian Studio', color: '#1B1916' },
-  { id: 'matcha', label: 'Matcha Kyoto', color: '#2F6C4F' },
-  { id: 'blueprint', label: 'Arctic Blueprint', color: '#1D53A6' },
-];
+import { getThemeMetaColor, normalizeThemeId, THEME_OPTIONS } from './lib/themes';
 
 const BLITZ_START_MS = 90_000;
 const BLITZ_BONUS_MS = 10_000;
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   legal_required: 'You must accept the Terms & Conditions and Privacy Policy before signing in.',
-  google_not_configured: 'Google OAuth is not configured yet on this Cloudflare deployment.',
-  github_not_configured: 'GitHub OAuth is not configured yet on this Cloudflare deployment.',
+  google_not_configured: 'Google OAuth is not configured yet on this deployment.',
+  github_not_configured: 'GitHub OAuth is not configured yet on this deployment.',
   oauth_state_missing: 'Sign-in session expired. Please try again.',
   oauth_state_invalid: 'OAuth verification failed. Please try signing in again.',
   oauth_exchange_failed: 'Could not complete sign-in with the provider. Please try again.',
 };
 
 function readInitialTheme(): ThemeId {
-  if (typeof window === 'undefined') return 'bauhaus';
-  const saved = window.localStorage.getItem('sts_theme');
-  if (saved === 'bauhaus' || saved === 'obsidian' || saved === 'matcha' || saved === 'blueprint') {
-    return saved;
-  }
-  return 'bauhaus';
+  if (typeof window === 'undefined') return 'warm-machine';
+  return normalizeThemeId(window.localStorage.getItem('sts_theme'));
 }
 
 export function App() {
@@ -137,10 +127,14 @@ export function App() {
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [showStats, setShowStats] = useState<boolean>(false);
 
-  // Sync theme to document root
+  // Sync theme to document root & mobile browser chrome
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     window.localStorage.setItem('sts_theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', getThemeMetaColor(theme));
+    }
   }, [theme]);
 
   // Check URL authError param & bootstrap auth session
@@ -715,8 +709,8 @@ export function App() {
                   key={t.id}
                   type="button"
                   className={`theme-dot ${theme === t.id ? 'active' : ''}`}
-                  style={{ backgroundColor: t.color }}
-                  title={t.label}
+                  style={{ background: t.swatchBackground }}
+                  title={`${t.label} — ${t.tagline}`}
                   aria-label={`Switch theme to ${t.label}`}
                   onClick={() => setTheme(t.id)}
                 />

@@ -16,7 +16,7 @@ A tactile, high-craft reimagining of **Solve The Square** built with **React + T
   - **Endless Flow** (escalating boards with continuous score streaks).
   - **Ranked Blitz** (90-second sprint with `+10s` bonus per cleared board).
 - **Signature Puzzle Twists**: Carved obsidian obstacle voids, mystery `?` wild clues, `×2` bonus multiplier tiles, Flow Combo streaks, Smart Hints (`H`), Undo (`Z`), and Clear (`R`).
-- **Tactile Craft**: Procedural Web Audio synthesizer, 4 curated color palettes (*Bauhaus Atelier*, *Obsidian Studio*, *Matcha Kyoto*, *Arctic Blueprint*), and Wordle-style shareable emoji mosaic cards.
+- **Tactile Craft**: Procedural Web Audio synthesizer, 4 grounded 60-30-10 color themes (*Warm Machine*, *Signal*, *Clear Reasoning*, *Lab Notes*), and Wordle-style shareable emoji mosaic cards.
 
 ---
 

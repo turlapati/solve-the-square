@@ -2,7 +2,7 @@ export type GameMode = 'campaign' | 'daily' | 'endless' | 'blitz';
 
 export type ClueKind = 'standard' | 'wild' | 'multiplier';
 
-export type ThemeId = 'bauhaus' | 'obsidian' | 'matcha' | 'blueprint';
+export type ThemeId = 'warm-machine' | 'signal' | 'clear-reasoning' | 'lab-notes';
 
 export interface CellCoord {
   row: number;

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AlertCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import type { AuthProvidersInfo, AuthUser, ThemeId } from '../game/types';
 import { ApiError, api } from '../lib/api';
+import { THEME_OPTIONS } from '../lib/themes';
 
 interface AuthGateProps {
   providers: AuthProvidersInfo | null;
@@ -12,13 +13,6 @@ interface AuthGateProps {
   onOpenLegal: (tab: 'terms' | 'privacy') => void;
   initialError?: string | null;
 }
-
-const THEME_SWATCHES: Array<{ id: ThemeId; label: string; color: string }> = [
-  { id: 'bauhaus', label: 'Bauhaus Atelier', color: '#D15835' },
-  { id: 'obsidian', label: 'Obsidian Studio', color: '#1B1916' },
-  { id: 'matcha', label: 'Matcha Kyoto', color: '#2F6C4F' },
-  { id: 'blueprint', label: 'Arctic Blueprint', color: '#1D53A6' },
-];
 
 const DEMO_TILES = [
   { col: '1 / 4', row: '1 / 3', label: '6', color: 'var(--tile-0)', delay: '0ms' },
@@ -179,13 +173,13 @@ export function AuthGate({
             </p>
           </div>
           <div className="theme-dots" role="group" aria-label="Choose color theme">
-            {THEME_SWATCHES.map((sw) => (
+            {THEME_OPTIONS.map((sw) => (
               <button
                 key={sw.id}
                 type="button"
                 className={`theme-dot ${theme === sw.id ? 'active' : ''}`}
-                style={{ backgroundColor: sw.color }}
-                title={sw.label}
+                style={{ background: sw.swatchBackground }}
+                title={`${sw.label} — ${sw.tagline}`}
                 aria-label={`Theme: ${sw.label}`}
                 onClick={() => onThemeChange(sw.id)}
               />

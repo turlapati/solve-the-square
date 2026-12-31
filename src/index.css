@@ -1,170 +1,200 @@
-:root,
-[data-theme='bauhaus'] {
-  --bg-canvas: #f3efe6;
-  --bg-surface: #fbf9f4;
-  --bg-elevated: #ffffff;
-  --bg-well: #e6e0d4;
-  --bg-well-cell: #f7f4ec;
-  --bg-obstacle: #24221f;
-  --bg-obstacle-hatch: #34312d;
+/* ==================== 60-30-10 GROUNDED PALETTES ==================== */
 
-  --text-primary: #171614;
-  --text-secondary: #5c564e;
-  --text-muted: #847c71;
-  --text-on-accent: #fffdf9;
+/* 1. Tactile & Human ("Warm Machine") — Default */
+:root,
+[data-theme='warm-machine'] {
+  /* 60% Canvas */
+  --bg-canvas: #f6f4f0;
+  /* 30% Quiet Surfaces */
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-well: #eae5dc;
+  --bg-well-cell: #faf8f5;
+  --bg-obstacle: #292524;
+  --bg-obstacle-hatch: #3a3432;
+
+  /* Espresso Ink */
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+  --text-on-accent: #ffffff;
   --text-on-tile: #fffdf9;
 
-  --border-subtle: rgba(23, 22, 20, 0.11);
-  --border-strong: rgba(23, 22, 20, 0.22);
+  --border-subtle: rgba(28, 25, 23, 0.1);
+  --border-strong: rgba(28, 25, 23, 0.2);
 
-  --accent: #c84b28;
-  --accent-hover: #af3d1d;
-  --accent-soft: rgba(200, 75, 40, 0.11);
-  --success: #2c7a56;
-  --success-soft: rgba(44, 122, 86, 0.13);
-  --warning: #b97517;
-  --warning-soft: rgba(185, 117, 23, 0.14);
-  --danger: #b83333;
-  --danger-soft: rgba(184, 51, 51, 0.12);
+  /* 10% Single Accent — Burnt Sienna */
+  --accent: #c85a32;
+  --accent-hover: #b24c27;
+  --accent-soft: rgba(200, 90, 50, 0.1);
 
-  --tile-0: #d15835;
-  --tile-1: #2b59b5;
-  --tile-2: #d6942a;
-  --tile-3: #337959;
-  --tile-4: #be4458;
-  --tile-5: #4b5c6e;
+  --success: #2a7a56;
+  --success-soft: rgba(42, 122, 86, 0.12);
+  --warning: #b57618;
+  --warning-soft: rgba(181, 118, 24, 0.13);
+  --danger: #b83838;
+  --danger-soft: rgba(184, 56, 56, 0.11);
 
-  --shadow-sm: 0 1px 2px rgba(23, 22, 20, 0.06), 0 1px 1px rgba(23, 22, 20, 0.04);
-  --shadow-md: 0 10px 28px -10px rgba(23, 22, 20, 0.14), 0 2px 6px rgba(23, 22, 20, 0.06);
-  --shadow-lg: 0 24px 54px -16px rgba(23, 22, 20, 0.22), 0 6px 16px rgba(23, 22, 20, 0.08);
-  --board-inset: inset 0 2px 6px rgba(23, 22, 20, 0.09);
-  --grain-opacity: 0.032;
+  /* Harmonious Ceramic Puzzle Tiles */
+  --tile-0: #c85a32;
+  --tile-1: #3b6291;
+  --tile-2: #c98a2e;
+  --tile-3: #3a7a5c;
+  --tile-4: #a8495c;
+  --tile-5: #57534e;
+
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05), 0 1px 1px rgba(28, 25, 23, 0.03);
+  --shadow-md: 0 10px 26px -12px rgba(28, 25, 23, 0.12), 0 2px 6px rgba(28, 25, 23, 0.05);
+  --shadow-lg: 0 24px 52px -16px rgba(28, 25, 23, 0.18), 0 6px 16px rgba(28, 25, 23, 0.07);
+  --board-inset: inset 0 2px 5px rgba(28, 25, 23, 0.08);
+  --grain-opacity: 0.024;
 }
 
-[data-theme='obsidian'] {
-  --bg-canvas: #131210;
-  --bg-surface: #1b1916;
-  --bg-elevated: #23201c;
-  --bg-well: #0d0c0a;
-  --bg-well-cell: #191714;
-  --bg-obstacle: #070706;
-  --bg-obstacle-hatch: #24211c;
+/* 2. High-Contrast Dark ("Signal") */
+[data-theme='signal'] {
+  /* 60% Deep Charcoal Base */
+  --bg-canvas: #0f1115;
+  /* 30% Dark Slate Surface */
+  --bg-surface: #181b22;
+  --bg-elevated: #20242e;
+  --bg-well: #090b0e;
+  --bg-well-cell: #151820;
+  --bg-obstacle: #060709;
+  --bg-obstacle-hatch: #1f2430;
 
-  --text-primary: #f2ece1;
-  --text-secondary: #b0a798;
-  --text-muted: #7f7669;
-  --text-on-accent: #14120f;
-  --text-on-tile: #fbf8f1;
+  /* Warm Off-White Ink */
+  --text-primary: #f3f4f6;
+  --text-secondary: #a1a8b8;
+  --text-muted: #70788a;
+  --text-on-accent: #ffffff;
+  --text-on-tile: #f8fafc;
 
-  --border-subtle: rgba(242, 236, 225, 0.1);
-  --border-strong: rgba(242, 236, 225, 0.2);
+  --border-subtle: rgba(243, 244, 246, 0.09);
+  --border-strong: rgba(243, 244, 246, 0.18);
 
-  --accent: #dfa958;
-  --accent-hover: #ebb96b;
-  --accent-soft: rgba(223, 169, 88, 0.14);
-  --success: #4ea87e;
-  --success-soft: rgba(78, 168, 126, 0.15);
-  --warning: #e0a54b;
-  --warning-soft: rgba(224, 165, 75, 0.16);
-  --danger: #dc5b5b;
-  --danger-soft: rgba(220, 91, 91, 0.16);
+  /* 10% Single Accent — Restrained Electric Indigo */
+  --accent: #6366f1;
+  --accent-hover: #5255e6;
+  --accent-soft: rgba(99, 102, 241, 0.16);
 
-  --tile-0: #b85334;
-  --tile-1: #37669b;
-  --tile-2: #b88228;
-  --tile-3: #367b5d;
-  --tile-4: #a84252;
-  --tile-5: #556673;
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --warning: #eab308;
+  --warning-soft: rgba(234, 179, 8, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.15);
 
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 28px 64px -16px rgba(0, 0, 0, 0.72);
+  /* Restrained High-Contrast Signal Tiles */
+  --tile-0: #585be0;
+  --tile-1: #2f8573;
+  --tile-2: #c2852d;
+  --tile-3: #bd5342;
+  --tile-4: #3d72b0;
+  --tile-5: #4f596b;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.56);
+  --shadow-lg: 0 28px 64px -16px rgba(0, 0, 0, 0.74);
   --board-inset: inset 0 2px 8px rgba(0, 0, 0, 0.55);
-  --grain-opacity: 0.04;
-}
-
-[data-theme='matcha'] {
-  --bg-canvas: #eef1e8;
-  --bg-surface: #f8faf4;
-  --bg-elevated: #ffffff;
-  --bg-well: #dfe5d5;
-  --bg-well-cell: #f3f6ee;
-  --bg-obstacle: #202920;
-  --bg-obstacle-hatch: #313d31;
-
-  --text-primary: #1a241b;
-  --text-secondary: #4f5e50;
-  --text-muted: #768476;
-  --text-on-accent: #f9fbf7;
-  --text-on-tile: #fafcf8;
-
-  --border-subtle: rgba(26, 36, 27, 0.11);
-  --border-strong: rgba(26, 36, 27, 0.22);
-
-  --accent: #2f6c4f;
-  --accent-hover: #25583f;
-  --accent-soft: rgba(47, 108, 79, 0.12);
-  --success: #2f7a53;
-  --success-soft: rgba(47, 122, 83, 0.14);
-  --warning: #b57b24;
-  --warning-soft: rgba(181, 123, 36, 0.14);
-  --danger: #b53d3d;
-  --danger-soft: rgba(181, 61, 61, 0.12);
-
-  --tile-0: #467855;
-  --tile-1: #c46a44;
-  --tile-2: #3b6778;
-  --tile-3: #c79a38;
-  --tile-4: #8c5a4a;
-  --tile-5: #5a6d5c;
-
-  --shadow-sm: 0 1px 2px rgba(26, 36, 27, 0.06);
-  --shadow-md: 0 10px 28px -10px rgba(26, 36, 27, 0.14);
-  --shadow-lg: 0 24px 54px -16px rgba(26, 36, 27, 0.22);
-  --board-inset: inset 0 2px 6px rgba(26, 36, 27, 0.09);
-  --grain-opacity: 0.03;
-}
-
-[data-theme='blueprint'] {
-  --bg-canvas: #ebf0f6;
-  --bg-surface: #f7fafe;
-  --bg-elevated: #ffffff;
-  --bg-well: #dae3ee;
-  --bg-well-cell: #f2f6fb;
-  --bg-obstacle: #122136;
-  --bg-obstacle-hatch: #213652;
-
-  --text-primary: #0f1d2e;
-  --text-secondary: #4a5c73;
-  --text-muted: #72859c;
-  --text-on-accent: #f7fafe;
-  --text-on-tile: #f9fbfe;
-
-  --border-subtle: rgba(15, 29, 46, 0.11);
-  --border-strong: rgba(15, 29, 46, 0.22);
-
-  --accent: #1d53a6;
-  --accent-hover: #164286;
-  --accent-soft: rgba(29, 83, 166, 0.12);
-  --success: #247863;
-  --success-soft: rgba(36, 120, 99, 0.14);
-  --warning: #be781e;
-  --warning-soft: rgba(190, 120, 30, 0.14);
-  --danger: #bd3a3a;
-  --danger-soft: rgba(189, 58, 58, 0.12);
-
-  --tile-0: #245ca8;
-  --tile-1: #cf6339;
-  --tile-2: #2b8273;
-  --tile-3: #c9912b;
-  --tile-4: #4d6782;
-  --tile-5: #b84858;
-
-  --shadow-sm: 0 1px 2px rgba(15, 29, 46, 0.06);
-  --shadow-md: 0 10px 28px -10px rgba(15, 29, 46, 0.14);
-  --shadow-lg: 0 24px 54px -16px rgba(15, 29, 46, 0.22);
-  --board-inset: inset 0 2px 6px rgba(15, 29, 46, 0.1);
   --grain-opacity: 0.028;
+}
+
+/* 3. Editorial & Focused ("Clear Reasoning") */
+[data-theme='clear-reasoning'] {
+  /* 60% Cool Off-White Canvas */
+  --bg-canvas: #f8fafc;
+  /* 30% Quiet White Surfaces */
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-well: #e6ecf4;
+  --bg-well-cell: #f4f7fb;
+  --bg-obstacle: #0f172a;
+  --bg-obstacle-hatch: #1e293b;
+
+  /* Deep Navy Ink */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+  --text-on-tile: #f8fafc;
+
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.19);
+
+  /* 10% Single Accent — Editorial Cobalt */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.12);
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.13);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.11);
+
+  /* Editorial Cobalt & Slate Tiles */
+  --tile-0: #2563eb;
+  --tile-1: #c85c39;
+  --tile-2: #247d6c;
+  --tile-3: #c48b24;
+  --tile-4: #475569;
+  --tile-5: #b4465c;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 10px 26px -12px rgba(15, 23, 42, 0.11);
+  --shadow-lg: 0 24px 52px -16px rgba(15, 23, 42, 0.18);
+  --board-inset: inset 0 2px 5px rgba(15, 23, 42, 0.08);
+  --grain-opacity: 0.018;
+}
+
+/* 4. Technical & Crisp ("Lab Notes") */
+[data-theme='lab-notes'] {
+  /* 60% Soft Sage-Tinted White */
+  --bg-canvas: #f4f6f4;
+  /* 30% Quiet White Surfaces */
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-well: #e3e9e4;
+  --bg-well-cell: #f2f5f2;
+  --bg-obstacle: #14261c;
+  --bg-obstacle-hatch: #213b2d;
+
+  /* Forest Slate Ink */
+  --text-primary: #14261c;
+  --text-secondary: #43594c;
+  --text-muted: #687d71;
+  --text-on-accent: #ffffff;
+  --text-on-tile: #fafcfa;
+
+  --border-subtle: rgba(20, 38, 28, 0.1);
+  --border-strong: rgba(20, 38, 28, 0.2);
+
+  /* 10% Single Accent — Muted Emerald */
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.12);
+
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.13);
+  --warning: #b57c1f;
+  --warning-soft: rgba(181, 124, 31, 0.13);
+  --danger: #bf3b3b;
+  --danger-soft: rgba(191, 59, 59, 0.11);
+
+  /* Technical Mineral & Botanical Tiles */
+  --tile-0: #13966b;
+  --tile-1: #346880;
+  --tile-2: #c4683e;
+  --tile-3: #bd8f2c;
+  --tile-4: #446652;
+  --tile-5: #a44e60;
+
+  --shadow-sm: 0 1px 2px rgba(20, 38, 28, 0.05);
+  --shadow-md: 0 10px 26px -12px rgba(20, 38, 28, 0.11);
+  --shadow-lg: 0 24px 52px -16px rgba(20, 38, 28, 0.18);
+  --board-inset: inset 0 2px 5px rgba(20, 38, 28, 0.08);
+  --grain-opacity: 0.02;
 }
 
 *,
@@ -763,12 +793,12 @@ button {
 }
 
 .theme-dot {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 2px solid transparent;
+  border: 2px solid var(--border-subtle);
   padding: 0;
-  transition: transform 140ms ease, border-color 140ms ease;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .theme-dot:hover {
@@ -776,8 +806,9 @@ button {
 }
 
 .theme-dot.active {
-  border-color: var(--text-primary);
-  transform: scale(1.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  transform: scale(1.08);
 }
 
 .user-pill {
@@ -800,15 +831,16 @@ button {
   margin: 0.75rem auto 0;
   padding: 0.55rem 0.9rem;
   border-radius: 12px;
-  background: var(--accent-soft);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
   font-size: 0.82rem;
-  color: var(--text-primary);
+  color: var(--text-secondary);
 }
 
 /* ==================== WORKSPACE & BOARD ==================== */
@@ -1102,8 +1134,8 @@ button {
   justify-content: center;
 }
 
-[data-theme='obsidian'] .drag-preview {
-  background: rgba(242, 236, 225, 0.14);
+[data-theme='signal'] .drag-preview {
+  background: rgba(243, 244, 246, 0.14);
 }
 
 .drag-preview.is-valid {
